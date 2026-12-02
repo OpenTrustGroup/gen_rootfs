@@ -64,6 +64,7 @@ dir /var/log 755 0 0
 dir /var/run 755 0 0
 dir /var/lock 755 0 0
 dir /var/tmp 755 0 0
+dir /var/empty 755 0 0
 dir /lib 755 0 0
 
 # Dropbear SSH Server
