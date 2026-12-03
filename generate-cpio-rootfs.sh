@@ -73,7 +73,7 @@ function clone_dir()
 
 CC_PREFIX=`${CROSS_COMPILE}gcc -dumpmachine`
 case "${CC_PREFIX}" in
-aarch64-linux-gnu | aarch64-elf)
+aarch64-linux-gnu | aarch64-none-linux-gnu | aarch64-elf)
     LIBCBASE=$(dirname $(${CROSS_COMPILE}gcc -print-file-name=ld-linux-aarch64.so.1))/..
     export ARCH=arm64
     ;;
@@ -201,6 +201,15 @@ fi
 # Copy the template of static files to be used
 cp filelist.txt filelist-tmp.txt
 
+# A build for another compiler or busybox starts over: make would keep
+# the other's objects and configuration, the stage its libraries.
+BUILD_ID="${CROSS_COMPILE} busybox $(sed -n 's/^\(VERSION\|PATCHLEVEL\|SUBLEVEL\) = //p' ${BUSYBOXDIR}/Makefile | tr '\n' .)"
+if [ "$(cat ${BUILDDIR}/.build-id 2>/dev/null)" != "${BUILD_ID}" ]; then
+    rm -rf ${STAGEDIR} ${BUILDDIR}
+    mkdir -p ${BUILDDIR}
+    echo "${BUILD_ID}" > ${BUILDDIR}/.build-id
+fi
+
 # Prep dirs
 mkdir -p ${STAGEDIR}
 mkdir -p ${STAGEDIR}/lib
@@ -234,6 +243,25 @@ cd ${CURDIR}
 # First the flat library where arch-independent stuff will
 # end up
 clone_dir ${LIBCBASE}/lib ${STAGEDIR}/lib
+
+# The C library may be in lib64, with only the dynamic loader in lib
+# (Arm's GNU toolchain): it goes in /lib too, which /lib64 links to, as
+# the loader looks in /lib64.
+if [ -d ${LIBCBASE}/lib64 ] ; then
+    clone_dir ${LIBCBASE}/lib64 ${STAGEDIR}/lib
+    echo "slink /lib64 lib 755 0 0" >> filelist-tmp.txt
+fi
+
+# GCC's runtime libraries, which a GCC toolchain may keep outside the C
+# library's directories (Arm's does): libstdc++'s link goes in (the file
+# is the root file system's to add), libgcc_s and libatomic wholly.
+for name in libgcc_s.so.1 libatomic.so.1 libstdc++.so.6 ; do
+    [ -e ${STAGEDIR}/lib/${name} ] && continue
+    file=`${CROSS_COMPILE}gcc -print-file-name=${name}`
+    [ -e ${file} ] || continue
+    cp `readlink -f ${file}` ${STAGEDIR}/lib/
+    [ -L ${file} ] && ln -sf `readlink ${file}` ${STAGEDIR}/lib/${name}
+done
 
 # The C library may be in a per-arch subdir (multiarch)
 # OR it may not...
