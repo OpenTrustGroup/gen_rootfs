@@ -9,7 +9,7 @@
 ::sysinit:cp /etc/network/interfaces.tbox /etc/network/interfaces
 ::sysinit:cp /etc/hostname.tbox /etc/hostname
 ::sysinit:/etc/init.d/rc.init
-hvc0::askfirst:/bin/sh -sc ". /etc/profile"
+hvc0::askfirst:-/bin/sh
 ::ctrlaltdel:/sbin/poweroff
 ::shutdown:/etc/init.d/rc.shutdown
 ::restart:/sbin/init

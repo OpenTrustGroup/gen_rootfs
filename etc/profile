@@ -1,5 +1,13 @@
 export PATH="/usr/bin:/usr/sbin:/bin:/sbin"
 
+# busybox init starts the console shell with HOME=/; take the user's home
+# from /etc/passwd, as login(1) would. The prompt's \w shows the working
+# directory relative to HOME.
+if [ "$HOME" = / ]; then
+	HOME=$(awk -F: -v u="$(id -un)" '$1 == u { print $6 }' /etc/passwd)
+	export HOME="${HOME:-/}"
+fi
+
 PS1="\\u@\\h:\\w "
 PS2=" >"
 PS4="+ "
